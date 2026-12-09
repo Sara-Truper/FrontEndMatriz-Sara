@@ -1,7 +1,7 @@
 import React, { useEffect, useState} from 'react';
 import ClientesService from '../../service/ClientesService';
 import { DataGrid } from '@mui/x-data-grid';
-import { Box, CircularProgress,  Stack } from '@mui/material';
+import { Box, CircularProgress,  Stack, Dialog, DialogTitle} from '@mui/material';
 import { maxWidth, textAlign, width } from '@mui/system';
 import { ExportarExcelLOG } from '../materialReutilizable/ExportarExcelLOG';
 import { piok } from '../materialReutilizable/RangosReusables';
@@ -47,7 +47,12 @@ function SocsLog() {
     const opciones = { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" };
     const [usuarioActual, setUsuarioActual] = useState(localStorage.getItem("username") || "");
     const [copiedData, setCopiedData] = useState('');
-     const [filasSeleccionadas, setFilasSeleccionadas] = useState([]);
+    const [filasSeleccionadas, setFilasSeleccionadas] = useState([]);
+    const [dialogo,setdialogo] = useState(false);
+    const [dialogo2,setdialogo2] = useState(false);
+    const [filtrMasivo, setfiltrMasivo] = useState("");
+    const [estatusMasivo, setEstatusMasivo] = useState("");
+    const [piokMasivo, setPiokMasivo] = useState("");
     const [sortModel, setSortModel] = React.useState([
       {
         field: "status_reimp",
@@ -319,7 +324,7 @@ const handleVerLogPos = async () => {
           ]);
 
           const logs = resLog.data;
-          console.log(resLog.data)
+          //console.log(resLog.data)
           const soc = resSoc.data;
           const contactos = resContactos.data;
 
@@ -370,7 +375,7 @@ const handleVerLogPos = async () => {
                 status_reimp: (s && s.status_reimp) ? s.status_reimp : (editable.envio_de_laocal_proveedoreoc)?"Cerrada":"Abierta",
                 enviada: s? s.enviada || editable.envio_de_laocal_proveedoreoc:"",
                 comentarios_reimp: s ? s.comentarios_reimp : '',
-                z_estatus_cd: s.enviada ? "E":"",
+                z_estatus_cd: s.enviada ? "E": s? s.z_estatus_cd :"",
                 //enviada:s.enviada
             }; 
         }); 
@@ -383,7 +388,7 @@ const handleVerLogPos = async () => {
     } catch (error) {
         console.error("Error al cargar:", error);
     } finally {setTimeout(() => { setLoading(false); }, 100);}
-}; 
+  }; 
 
   const processRowUpdate = (newRow, oldRow) => {
   const d = new Date();
@@ -475,7 +480,7 @@ const filter = (e) => {
     if (e.target.id === "filtroUsuario") {
       setSearch(prev => ({...prev,filtroUsuario: e.target.checked ? usuarioLocal : "ALL"}));
     } else if(e.target.id === "fechacerradas") {
-      setSearch(prev => ({...prev,fechacerradas: e.target.checked }));
+      setSearch(prev => ({...prev,fechacerradas: e.target.checked}));
     } else if(e.target.id === "filtroPO") {
       const Ordenes = e.target.value
          const rango = Ordenes.split("\n").map(r => parseInt(r.trim())).filter(r => !isNaN(r))
@@ -509,7 +514,82 @@ const filter = (e) => {
       setLoading(false);
     }
   }
-     const sinRepetidos = [...new Set(botGte)];
+    const sinRepetidos = [...new Set(botGte)];
+    
+    const filtroooPOS=()=>{
+      const posPegadas = filtrMasivo.split("\n").map((p)=>p.trim()).filter((p) => p !== "");
+      const filas = registros.filter((r) => posPegadas.includes(String(r.nopo).trim()) && r.status_reimp !== "Cerrada")
+      filas.forEach((filaOriginal)=>{
+        const filamodif={...filaOriginal,...(estatusMasivo?{z_estatus_cd: estatusMasivo}:{}),
+          ...(piokMasivo ? {piok:piokMasivo}:{}),
+        }
+        processRowUpdate(filamodif, filaOriginal);
+      });
+      handleClose2()
+    }
+    const handleClose=()=>{
+      setdialogo(false)
+      setfiltrMasivo("")
+      setEstatusMasivo("")
+      setPiokMasivo("")
+    }
+    const handleClose2=()=>{
+      setdialogo2(false)
+      setfiltrMasivo("")
+      setEstatusMasivo("")
+      setPiokMasivo("")
+    }
+
+    if (dialogo) {
+      return(
+        <Dialog onClose={handleClose} open={dialogo}>
+          <DialogTitle>Pega POs/PIs a modificar Masivo</DialogTitle>
+          <div style={{ height: "250px", width: "300px", backgroundColor: 'transparent',boxShadow: "none",}}>
+            &nbsp;&nbsp;&nbsp;&nbsp;
+            <textarea className="filtroPOs"
+              style={{ width: "280px", height: "180px" }} placeholder="pega POs/PIs" value={filtrMasivo}
+              onChange={(e)=>{setfiltrMasivo(e.target.value)}}></textarea>
+            &nbsp;&nbsp;
+            <button onClick={()=>{setdialogo(false); setdialogo2(true)}} className="btn btn-success" >{" "} Confirmar{" "}</button>
+            <button style={{marginLeft: "10px"}} className="btn btn-danger" onClick={handleClose}>Cancelar{" "}</button>
+            &nbsp;&nbsp;
+          </div>
+          <br></br>
+        </Dialog>
+      );
+    }
+
+    if(dialogo2){
+        return( 
+          <Dialog onClose={handleClose2} open={dialogo2} style={{backgroundColor: "rgba(255,255,255,0.3)",  backdropFilter: "blur(8px)",}}>
+            <DialogTitle>Pega POs/PIs a modificar Masivo</DialogTitle>
+            <div style={{ border:'solid black 2px', padding:'2%', height: "400px", width: "600px" , backgroundColor: 'transparent', boxShadow: "none",}}>
+              <label style={{borderRadius:'5px',border:'solid black 1px',padding:'1%'}}>{filtrMasivo}</label>
+              <br></br>      
+              <label>STATUS CD - POSICIÓN</label>
+              <select className="form-select mb-2" value={estatusMasivo} onChange={(e) => setEstatusMasivo(e.target.value)}>
+              <option value=""></option>
+                {["A", "DP", "E", "BU", "Colocación", "SAP", "Directos"].map((op) => (
+                  <option key={op} value={op}>{op}</option>
+              ))}
+            </select>
+            <label>PI OK</label>
+            <select className="form-select mb-3" value={piokMasivo} onChange={(e) => setPiokMasivo(e.target.value)}>
+              <option value=""></option>
+              {(piok || []).map((op, i) => {
+                const val=typeof op==="object" ? op.value:op;
+                return <option key={i} value={val}>{val}</option>;
+              })}
+            </select>
+                <button
+              onClick={()=>filtroooPOS()} className="btn btn-success" >{" "} Confirmar{" "}</button>
+            <button style={{ marginLeft: "10px" }} className="btn btn-danger" onClick={handleClose2}> Cancelar{" "}</button>
+            </div>
+            <br></br>
+          </Dialog>
+        );
+      }
+
     return (
         <Box sx={{ p: 1 , marginLeft:'-5%' , width:'110%'}}>
               <div className="d-flex justify-content-between align-items-center mb-4">
@@ -519,11 +599,14 @@ const filter = (e) => {
                 </button>
             </div>
             <div className="form-check form-switch"  >
-              <Stack direction='row' spacing={5} >
+              <Stack direction='row' spacing={3} >
                   <input onClick={(e)=>{filter(e)}}  style={{width: '2.5em', height: '1.3em'}} className="form-check-input" type="checkbox" role="switch" id="filtroUsuario"/>
                   <label class="form-check-label"  for="flexSwitchCheckDefault"> {search.filtroUsuario === "ALL" ?  "Todos los registros" : "Mis Registros" }</label>
                 <div>
                   <textarea onChange={(e)=>{filter(e)}} style={{marginLeft:'2%'}} placeholder='Filtro PO / PI' id="filtroPO" type='number'></textarea>
+                </div>
+                <div>
+                  <button className='btn btn-danger' onClick={()=>{setdialogo(true)}}>Masivas</button>
                 </div>
                 <Stack direction='row' sx={{height:'80px'}} spacing={1}>
                   <Stack direction='row' style={{borderRadius:'5px', border:'solid 1px grey' , textAlign:'center'}} spacing={2} >
@@ -554,7 +637,7 @@ const filter = (e) => {
                           const filtroPi = search.filtroPi.length === 0 || search.filtroPi.includes(Number(p.nooc));
                           const fechainicio = search.fechainicio === "" || p.reciboctrlpos >= search.fechainicio;                         
                           const fechafin = search.fechafin === "" || p.reciboctrlpos <= search.fechafin;
-                          const filtroenviadas = search.fechacerradas ? p.enviada === null : (p.enviada === null || p.enviada !== null);
+                          const filtroenviadas = search.fechacerradas ? p.status_reimp === "Abierta" : true;
                           const filtroGerente = search.gte_responsable_bu === "" || search.gte_responsable_bu === "ALL" || p.gte_responsable_bu === search.gte_responsable_bu; 
                           return filtroUsuario && (filtroPo || filtroPi) && filtroGerente && (fechainicio && fechafin) && filtroenviadas})}
                           fuente="SocsLog"></ExportarExcelLOG>
@@ -569,6 +652,7 @@ const filter = (e) => {
                   </label>
               ))}
           </div>
+    
               </div>
               </Stack>
             </div>
@@ -583,7 +667,7 @@ const filter = (e) => {
                           const filtroPi = search.filtroPi.length === 0 || search.filtroPi.includes(Number(p.nooc));
                           const fechainicio = search.fechainicio === "" || p.reciboctrlpos >= search.fechainicio;                         
                           const fechafin = search.fechafin === "" || p.reciboctrlpos <= search.fechafin;
-                          const filtroenviadas = search.fechacerradas ? p.enviada === null : (p.enviada === null || p.enviada !== null);
+                          const filtroenviadas = search.fechacerradas ? p.status_reimp === "Abierta" : true;
                           const filtroGerente = search.gte_responsable_bu === "" || search.gte_responsable_bu === "ALL" || p.gte_responsable_bu === search.gte_responsable_bu; 
                           return filtroUsuario && (filtroPo || filtroPi) && filtroGerente && (fechainicio && fechafin) && filtroenviadas})}
                           columns={columns}

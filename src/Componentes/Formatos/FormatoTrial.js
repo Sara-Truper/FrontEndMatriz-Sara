@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { BUs , razonSocial, tipoOrden,centro, cambios, almacenManual, responsableProvsAlternos} from '../materialReutilizable/RangosReusables';
 import ClientesService from '../../service/ClientesService';
 import html2pdf from 'html2pdf.js'; // jsPDF instalado en html2pdf
-import { CircularProgress} from '@mui/material';
+import { CircularProgress, Stack} from '@mui/material';
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import { width } from '@mui/system';
@@ -1112,13 +1112,22 @@ function FormatoTrial() {
         </div>
       </div>
       
-      <div className="d-flex justify-content-end gap-2 mb-3 mt-5 no-pdf">
-        <button className="btn btn-outline-dark btn-sm fw-bold"  onClick={() => {(imagenTC)?window.open(imagenTC):alert("sin imagen")}}>Tipos de Cambio</button>
-        <button className="btn btn-light btn-sm border fw-bold" onClick={cambioPrecioManual}>{precioManual ? "Precio Automático":"Precio Manual" }</button>
-        <button className={`btn btn-white btn-sm border fw-bold ${!(formData.razonSocial && formData.razonSocial.trim() === "Parcelmobi") ? 'disabled' : ''}`} onClick={()=>setVerTabla(true)} disabled={!(formData.razonSocial && formData.razonSocial.trim() === "Parcelmobi")}>Ver Tabla</button>
-        <button className="btn btn-danger btn-sm fw-bold px-3" onClick={eliminarTabla}>- Tabla</button>
-        <button className="btn btn-success btn-sm fw-bold px-3" onClick={agregarTabla}>+ Tabla</button>
-      </div>
+      <div className="d-flex justify-content-end align-items-center gap-2 mb-3 mt-5 no-pdf">
+  <Stack direction="column" alignItems="center" spacing={0.5}>
+    <label style={{marginLeft:'-150px', fontSize: "12px", whiteSpace: "nowrap" }}>Tipo de Cambio</label>
+    <div style={{marginLeft:'-150px', width: "36px", height: "36px", position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <img src={imagenTC}
+        onMouseOver={(e) => {e.currentTarget.style.transform = "scale(20)"; e.currentTarget.style.zIndex = "50";}}
+        onMouseOut={(e) => { e.currentTarget.style.transform = "scale(1)"; e.currentTarget.style.zIndex = "1";}} 
+        alt="Descripción de la imagen" style={{ width: "36px", height: "36px", objectFit: "contain", cursor: "pointer", transform: "scale(1)", transformOrigin: "center center", transition: "transform 0.2s ease", zIndex: 1, position: "relative",        }}/>
+    </div>
+  </Stack>
+  <button className="btn btn-outline-dark btn-sm fw-bold" onClick={() => (imagenTC ? window.open(imagenTC) : alert("sin imagen"))}>Tipos de Cambio</button>
+  <button className="btn btn-light btn-sm border fw-bold" onClick={cambioPrecioManual}>{precioManual ? "Precio Automático" : "Precio Manual"}</button>
+  <button className={`btn btn-white btn-sm border fw-bold ${!(formData.razonSocial && formData.razonSocial.trim() === "Parcelmobi") ? "disabled" : ""}`} onClick={() => setVerTabla(true)} disabled={!(formData.razonSocial && formData.razonSocial.trim() === "Parcelmobi")}>Ver Tabla</button>
+  <button className="btn btn-danger btn-sm fw-bold px-3" onClick={eliminarTabla}>- Tabla</button>
+  <button className="btn btn-success btn-sm fw-bold px-3" onClick={agregarTabla}>+ Tabla</button>
+</div>
         {tablas.map((tabla, tIdx) => {
           const {totalMontoFabrica, totalMonto} = calcularTotalesTabla(tabla.filas);
           return (
@@ -1252,7 +1261,6 @@ function FormatoTrial() {
           <div className='d-flex flex-column align-items-center justify-content-center mt-4'>
             <div className="d-flex align-items-center justify-content-start mb-2 gap-2">
               <h5 className="fw-bold m-0 text-decoration-underline">ANEXO SPEC´s</h5>
-              
               <button type='button' className='btn btn-danger btn-sm fw-bold px-2 py-0 no-pdf' onClick={()=>setFilasSpec(prev => prev.slice(0,-1))}>-</button>
               <button type='button' className='btn btn-success btn-sm fw-bold px-2 py-0 no-pdf' onClick={()=>setFilasSpec(prev => [...prev, {codigoSpec: "", descripcionSpec:""}])}>+</button>
             </div>
