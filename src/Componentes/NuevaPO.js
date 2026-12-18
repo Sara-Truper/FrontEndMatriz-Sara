@@ -97,20 +97,20 @@ const seg_corr = (x)=>{
         if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
           return [clave, `${valor}T00:00`];
         }
-        if (/^\d{2}\/\d{2}\/\d{4}$/.test(valor)) {
+        if (/^\d{2}\/\d{2}\/\d{4}$/.test(valor)){
           const [dia, mes, anio] = valor.split("/");
           const fechaISO = `${anio}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}`;
           const fecha = new Date(fechaISO);
-          if (!isNaN(fecha.getTime())) {
+          if (!isNaN(fecha.getTime())){
             return [clave, `${fechaISO}T00:00`];
-            }}}
+          }}}
       return [clave, valor];
     }));
   datosFormateados.montopi = ""
   setRegistro(datosFormateados); 
   setRegistro((prev) => ({...prev, ["id"]: x === "segunda" ? undefined : id} ))
       if (String(response.data[response.data.length - 1].no_oc).startsWith("6")) {
-          setRegistro((prev) => ({...prev,   ['confirmador']: "ABRIL ROSALES"}));
+        setRegistro((prev) => ({...prev,   ['confirmador']: "ABRIL ROSALES"}));
       }
   setx('segunda')
   setview2(false)

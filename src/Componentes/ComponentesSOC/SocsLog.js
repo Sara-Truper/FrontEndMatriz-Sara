@@ -583,13 +583,13 @@ const filter = (e) => {
             </select>
                 <button
               onClick={()=>filtroooPOS()} className="btn btn-success" >{" "} Confirmar{" "}</button>
-            <button style={{ marginLeft: "10px" }} className="btn btn-danger" onClick={handleClose2}> Cancelar{" "}</button>
+            <button style={{marginLeft: "10px" }} className="btn btn-danger" onClick={handleClose2}> Cancelar{" "}</button>
             </div>
             <br></br>
           </Dialog>
         );
       }
-
+      
     return (
         <Box sx={{ p: 1 , marginLeft:'-5%' , width:'110%'}}>
               <div className="d-flex justify-content-between align-items-center mb-4">

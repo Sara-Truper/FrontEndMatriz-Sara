@@ -5,13 +5,13 @@ import html2pdf from 'html2pdf.js'; // jsPDF instalado en html2pdf
 import { CircularProgress, Stack} from '@mui/material';
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
-import { width } from '@mui/system';
 
 function FormatoTrial() {
   const celdaTabla= useRef({});
   const [loading, setLoading] = useState(false);
+  const [siguiente, setSiguiente]=useState(false);
   const [listaCPag, setListaCPag] = useState([]);
-  const [descripciones, setDescripciones] = useState({}) 
+  const [descripciones, setDescripciones] = useState({})
   const [folioBusqueda, setFolioBusqueda] = useState(''); 
   const [registrosGuardados, setRegistrosGuardados]=useState([]);
   const pdf=useRef();
@@ -21,7 +21,6 @@ function FormatoTrial() {
   const [listaPrecios, setListaPrecios]=useState([]);
   const [arancel, setArancel]=useState([]);
   const [imagenTC, setImagenTC]=useState(null);
-  const [mostrarImagen, setMostrarImagen] = useState(false);
   const [precioManual, setPrecioManual]=useState(false);
   const[verTabla, setVerTabla]=useState(false);
   const [toastState, setToastState] = useState({show: false, titulo: '', comentario: ''});
@@ -33,7 +32,7 @@ function FormatoTrial() {
     folio:'',bu: '', responsable: '', fecha: new Date().toLocaleDateString('es-MX'), nombreProveedor:'', 
     claveProveedor: '', terminoPago: '', moneda: '', noFabrica: '', nombreFabrica: '', spec: '', 
     razonSocial: '', tipoOrden: '', tipoContenedor: '', pod:'', almacen: '', puertoEmbarque: '', centro: '', 
-    sellos: {}, claveProveedorCruce: '', terminoPagoCruce: '', c_pag: '', descripcionCondPago: ''
+    sellos: {}, claveProveedorCruce: '', terminoPagoCruce: '', c_pag: '', descripcionCondPago: '', autorizaciondireccion:[],
   });
   const [anexoSpec, setAnexoSpec]=useState(false);
   const [filasSpec, setFilasSpec]=useState([{codigoSpec:"", descripcionSpec:""}]);
@@ -59,7 +58,6 @@ function FormatoTrial() {
     ClientesService.getImagenTipoDeCambioTrial().then((response)=>{
       urltemp= URL.createObjectURL(response.data)
       setImagenTC(urltemp);
-      //console.log(urltemp)
     }).catch((error)=> console.error("Error:", error));
     return () => {
     if (urltemp) {
@@ -130,7 +128,7 @@ function FormatoTrial() {
       setFormData(prev => ({
         ...prev,noFabrica: sapFabricaSeleccionado, nombreFabrica: res.data || ''
       }));
-      console.log(formData.noFabrica)
+      //console.log(formData.noFabrica)
     }).catch((err) => console.error("Error:", err));
   }
 
@@ -163,6 +161,18 @@ function FormatoTrial() {
   
   const handleCheckboxChange = (campo, valor) => {
     setFormData((prev) => ({ ...prev, [campo]: prev[campo] === valor ? '' : valor }));
+  }
+
+  const handleRadioChange=(valor)=>{
+    setFormData((prev) => {
+      const direccionActualAutorizaciones = Array.isArray(prev.autorizaciondireccion)? prev.autorizaciondireccion: [];
+      const yaExiste = direccionActualAutorizaciones.includes(valor);
+      const nuevaLista = yaExiste? 
+      direccionActualAutorizaciones.filter((item) =>item!==valor) //quita si ya estaba marcado
+      : [...direccionActualAutorizaciones, valor];                
+
+      return {...prev,autorizaciondireccion: nuevaLista}
+    });
   }
 
   const handleSelloChange = (selloNombre) => {
@@ -466,6 +476,7 @@ function FormatoTrial() {
       centro: formData.centro,         
       requiereNom: formData.requiereNom,
       sellos: JSON.stringify(formData.sellos || {}),
+      autorizaciondireccion: JSON.stringify(formData.autorizaciondireccion || []),
       contenidoTablas: JSON.stringify(tablas) 
     };
     ClientesService.postRegistroTrial(datos).then((response) => {
@@ -479,7 +490,7 @@ function FormatoTrial() {
         noFabrica: '', nombreFabrica: '', spec: '', razonSocial: '',
         tipoOrden: '', tipoContenedor: '', pod:'', buprovalternos:'',
         almacen: '', puertoEmbarque: '', centro: '', sellos: {}, claveProveedorCruce: '', terminoPagoCruce: '', c_pag: '',
-        descripcionCondPago: ''
+        descripcionCondPago: '', autorizaciondireccion:[]
       });
       setTablas([{etd: '', cantFilas:1, c_pag: '', descripcionCondPago: '', filas: [{ ...fila }]}]);
       setAnexoSpec(false)
@@ -519,6 +530,15 @@ function FormatoTrial() {
               sellosRecuperados = {};
             }
           }
+          let autorizacionesRecuperadas=[]
+          if(registro.autorizaciondireccion){
+            try{
+              autorizacionesRecuperadas=typeof registro.autorizaciondireccion==='string'? JSON.parse(registro.autorizaciondireccion): registro.autorizaciondireccion
+            }catch(e){
+              console.error("Error:", e);
+              autorizacionesRecuperadas =[];
+            }
+          }
           if(registro.contenidoTablas){
             setTablas(typeof registro.contenidoTablas === 'string' ? JSON.parse(registro.contenidoTablas) : registro.contenidoTablas);
           }else{
@@ -543,10 +563,10 @@ function FormatoTrial() {
             return contacto ? (contacto.gte_responsable_bu || contacto.gerenteBU || '') : '';
           }): Promise.resolve('');
           Promise.all([pFabrica, pResponsable]).then(([nombreFabricaR, responsableR]) => {
-          actualizarForm(registro, sellosRecuperados, nombreFabricaR, responsableR);
+          actualizarForm(registro, sellosRecuperados, autorizacionesRecuperadas, nombreFabricaR, responsableR);
         }).catch((err) => {
           console.error("Error:", err);
-          actualizarForm(registro, sellosRecuperados, '', '');
+          actualizarForm(registro, sellosRecuperados, autorizacionesRecuperadas, '', '');
         });
       }//
   }).catch((error) => {
@@ -555,7 +575,7 @@ function FormatoTrial() {
   });
 }
 
-  const actualizarForm = (registro, sellosRecuperados, nombreFabB, responsableB) => {
+  const actualizarForm = (registro, sellosRecuperados, autorizacionesRecuperadas,nombreFabB, responsableB) => {
     setFormData({
       id: registro.id,folio: registro.folio, bu: registro.bu, fecha: registro.fecha,
       noSap: registro.noProvSap,noFabrica: registro.fabrica,nombreFabrica: registro.nombrefabrica || nombreFabB, spec: registro.spec,
@@ -563,7 +583,8 @@ function FormatoTrial() {
       pod:registro.pod, buprovalternos: registro.buprovalternos, responsableprovs: registro.responsableprovs, almacen: registro.almacen, puertoEmbarque: '', centro: registro.centro,
       requiereNom: registro.requiereNom, sellos: sellosRecuperados, nombreProveedor: '', 
       claveProveedor: registro.claveProv || '', responsable: responsableB, terminoPago: registro.terminoPago, 
-      moneda: '', c_pag: registro.c_pag || '', descripcionCondPago: registro.descripcionCondPago || ''
+      moneda: '', c_pag: registro.c_pag || '', descripcionCondPago: registro.descripcionCondPago || '',
+      autorizaciondireccion: Array.isArray(autorizacionesRecuperadas)?autorizacionesRecuperadas:[],
     });
     setFolioBusqueda("");
   };
@@ -620,45 +641,34 @@ function FormatoTrial() {
   }
 
   const handlePegadoCodigos = (tIdx, fIdx, campo,e) => {
-    const ordenColumnas = ["codigo", "clave", "cantidad", "diasInventario", "precioUnitarioFabrica", "precioUnitarioMontoTotal", "montoTotalFabrica", "montoTotal", "almacenM"]
     e.preventDefault();
-    const lineas = e.clipboardData.getData('text').split(/\r?\n/).filter(l => l.trim() !== '');
-    const colInicioIdx = ordenColumnas.indexOf(campo);
-    if (colInicioIdx === -1 || lineas.length === 0) return;
-    
+    const lineas = e.clipboardData.getData('text').split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
+
+    if (lineas.length === 0) return;
     const nuevasTablas = structuredClone(tablas);
     const tablaActual = nuevasTablas[tIdx];
 
-    lineas.forEach((valor, i)=>{
+    lineas.forEach((valor, i) => {
       const indexf = fIdx + i;
       if (!tablaActual.filas[indexf]){
-        tablaActual.filas[indexf]={codigo: '', clave: '', cantidad: '', diasInventario: '', 
+        tablaActual.filas[indexf] = {codigo: '', clave: '', cantidad: '', diasInventario: '', 
           precioUnitarioFabrica: '', precioUnitarioMontoTotal: '', montoTotalFabrica: '', montoTotal: '', almacenM: '' 
         };
       }
-      const celdas = valor.split(/\t|\s+/);
-      /*const fila=tablaActual.filas[indexf];
-      fila[campo]=valor;*/
-      celdas.forEach((valorCelda, cIdx)=>{
-        const colIdx=colInicioIdx+cIdx;
-        if (colIdx>=ordenColumnas.length) return;
-
-        const campoAct=ordenColumnas[colIdx];
-        const valorLimpio=valorCelda.trim();
-        fila[campoAct]=valorLimpio;
-
-      if(campo === 'codigo' && valor){
+      const fila = tablaActual.filas[indexf];
+      fila[campo] = valor;
+      if (campo === 'codigo' && valor) {
         const numCodigo = Number(valor);
-        const coincidenciaCodigo=listaCodigos.find(c => Number(c.Codigo||c.codigo||0)===numCodigo)
-        fila.clave=coincidenciaCodigo? (coincidenciaCodigo.clave || coincidenciaCodigo.Clave || '') : "";
+        const coincidenciaCodigo = listaCodigos.find(c => Number(c.Codigo || c.codigo || 0) === numCodigo)
+        fila.clave = coincidenciaCodigo? (coincidenciaCodigo.clave || coincidenciaCodigo.Clave || '') : "";
 
-        if(!precioManual){
-          fila.precioUnitarioFabrica=obtenerPrecioAutomatico(valor) ?? '';
+        if (!precioManual) {
+          fila.precioUnitarioFabrica = obtenerPrecioAutomatico(valor) ?? '';
         }
-        if(esParcelmobi && mapaPrecios[valor]>0){
-          fila.precioUnitarioMontoTotal=Number(mapaPrecios[valor]).toFixed(4);
+        if (esParcelmobi && mapaPrecios[valor] > 0) {
+          fila.precioUnitarioMontoTotal = Number(mapaPrecios[valor]).toFixed(4);
         }
-      }})
+      }
       //calcular montos 
       const cant = parseFloat(fila.cantidad) || 0;
       const precioFab = parseFloat(fila.precioUnitarioFabrica) || 0;
@@ -781,6 +791,91 @@ function FormatoTrial() {
       <p style={{ marginTop: '12px', fontWeight: 'bold' }}>Actualizando...</p>
     </div>
   )
+
+  if(siguiente) return(
+    <div className="container my-2 p-4 border bg-white" style={{fontSize:'14px'}}>
+      <div className="text-start mb-2">
+        <h3 className="fw-bold">Autorizaciones requeridas</h3>
+      </div><br></br>
+      <div>
+        <h5>1. Autorizaciones de Dirección/BU</h5>
+        <label className='text-muted'>Selecciona todos los responsables de quienes se requiere autorización.</label>    
+      </div>
+       {[
+        {id:'autorizaciondireccionSr', label:'Director Sr.'},
+        {id:'autorizaciondireccionJr', label:'Director Jr.'},
+        {id:'autorizaciondireccionBU', label:'Gerente de BU'},
+        ].map((opcion) => (
+          <div className="form-check m-0" key={opcion.id}>
+            <input className="form-check-input" type="checkbox" id={opcion.id}
+              checked={(formData.autorizaciondireccion || []).includes(opcion.label)}
+              onChange={() => handleRadioChange(opcion.label)}/>
+            <label className="form-check-label" htmlFor={opcion.id}>{opcion.label}</label>
+          </div>
+        ))}
+      <br></br>
+      {(formData.autorizaciondireccion)&&(
+      <h5 className='fw-bold'>Evidencias por responsable</h5>
+      )}
+      {(formData.autorizaciondireccion || []).map((res)=>(
+        <div className='container my-2 p-4 border rounded bg-white' key={res}>
+          <label className='fw-bold'>{res}</label>
+          <div><br></br>
+          <button className='btn btn-dark fw-bold w-100 rounded px-5'>Adjuntar Captura</button></div>
+        </div>
+      ))}
+      <h5 className='fw-bold'>Avance de esta autorización</h5>
+      
+      {/* ---------------------------------2*/}
+      <br></br><br></br>
+      <div>
+        <h5>2. Gerente de confirmación</h5>
+        <label className='text-muted'>Sin evidencia</label>    
+      </div>
+      <br></br>
+      <h5 className='fw-bold'>Evidencia</h5>
+      <div className='container my-2 p-4 border rounded bg-white'>
+        <button className='btn btn-dark fw-bold w-100 rounded px-5'>Adjuntar Captura</button>
+      </div>
+      {/*<h5 className='fw-bold'>Avance de esta autorización</h5>*/}
+      {/* ----------------------------------------3*/}
+      <br></br><br></br>
+      <div>
+        <h5>3. Gerente de colocación</h5>
+        <label className='text-muted'>Sin evidencia</label>
+      </div>
+      <br></br><h5 className='fw-bold'>Evidencia</h5>
+      <div className='container my-2 p-4 border rounded bg-white'>
+        <button className='btn btn-dark fw-bold w-100 rounded px-5'>Adjuntar Captura</button>
+      </div>
+      {/* ---------------------------------------------4*/}
+      <br></br><br></br>
+      <div>
+        <h5>4. Gerente de calidad</h5>
+        <label className='text-muted'>Sin evidencia</label>
+      </div>
+      <br></br><h5 className='fw-bold'>Evidencia</h5>
+      <div className='container my-2 p-4 border rounded bg-white'>
+        <button className='btn btn-dark fw-bold w-100 rounded px-5'>Adjuntar Captura</button>
+      </div>
+
+      <br></br><br></br>
+      <div>
+        <h5>5. Coordinador de planeación de frecuencias</h5>
+        <label className='text-muted'>Sin evidencia</label>
+      </div>
+      <br></br><h5 className='fw-bold'>Evidencia</h5>
+      <div className='container my-2 p-4 border rounded bg-white'>
+        <button className='btn btn-dark fw-bold w-100 rounded px-5'>Adjuntar Captura</button>
+      </div>
+
+      <div className='d-flex justify-content-center gap-3 mb-3 mt-3 my-3'>
+        <button className='btn btn-danger btn-sm fw-bold px-3' onClick={()=>setSiguiente(false)}>Atras</button>
+        <button className="btn btn-dark btn-sm fw-bold px-3" onClick={descargarPDF}>Descargar PDF</button>
+        <button className="btn btn-success btn-sm fw-bold px-3" onClick={guardarDatos}>Guardar</button>
+      </div>
+    </div>
+  );
 
   return (
     <div>
@@ -1441,10 +1536,9 @@ function FormatoTrial() {
           </div>
         </div>
       )}
-      <div className='d-flex justify-content-center gap-3 mb-3 mt-3 my-3'>
-        <button className="btn btn-dark btn-sm fw-bold px-3" onClick={descargarPDF}>Descargar PDF</button>
-        <button className="btn btn-success btn-sm fw-bold px-3" onClick={guardarDatos}>Guardar</button>
-      </div>
+      <div className='d-flex justify-content-end gap-3 mb-3 mt-3 my-3'>
+        <button className="btn btn-primary btn-sm fw-bold px-3" onClick={()=>setSiguiente(true)}>Siguiente</button>
+      </div> 
     </div>
   )};
 export default FormatoTrial;
